@@ -132,7 +132,6 @@ local function reset_env(extra)
   vim.o.columns = 120
   vim.o.lines = 40
   local opts = {
-    max_width = 80,
     indent = "  ",
     zindex = 50,
     max_image_rows = 25,
@@ -1000,46 +999,71 @@ s.test("unsupported images and failed loads fall back cleanly", function()
   marking.src()
 end)
 
-s.test("viewport width change re-renders preview and split", function()
+s.test("split width is detected once at init and re-synced on re-split", function()
   reset_env()
   local long = {}
   for i = 1, 6 do
     long[#long + 1] = string.format("Line %02d with quite a lot of words so that narrow windows need wrapping.", i)
   end
-  local src = make_md(long, "resize.md")
-  local win = vim.api.nvim_get_current_win()
+  make_md(long, "resize.md")
   marking.split({ image_supported = false, cell = cell })
   local view = mode._view()
   assert(view)
+  local pinfo = vim.fn.getwininfo(view.preview_win)[1]
+  local expected_w = math.max(10, (pinfo.width or 0) - (pinfo.textoff or 0))
+  s.eq(view.render_width, expected_w, "split render width matches preview pane text width")
   local old_width = view.render_width
+  local old_lines = vim.deepcopy(view.content.lines)
+
   vim.o.columns = 80
   vim.api.nvim_exec_autocmds("VimResized", { group = view.augroup_id })
-  local ok = vim.wait(600, function()
-    return view.render_width ~= old_width
-  end, 20)
-  s.ok(ok, "split preview re-rendered after column resize")
-  local win_after = vim.fn.getwininfo(view.preview_win)[1]
-  local expected_w = math.max(10, math.min(80, (win_after.width or 0) - (win_after.textoff or 0)))
-  s.eq(view.render_width, expected_w, "render width matches new preview window text width")
+  vim.wait(300, function()
+    return false
+  end)
+  s.eq(view.render_width, old_width, "resize alone does not re-detect split width")
+  s.eq(view.content.lines, old_lines, "resize alone does not re-render split")
+
+  s.eq(marking.split(), false, "re-split does not change mode")
+  local pinfo_after = vim.fn.getwininfo(view.preview_win)[1]
+  local expected_after = math.max(10, (pinfo_after.width or 0) - (pinfo_after.textoff or 0))
+  s.eq(view.render_width, expected_after, "re-split re-detects preview pane text width")
   s.ok(view.render_width < old_width, "render width shrank with columns")
   s.eq(vim.api.nvim_buf_get_lines(view.preview_buf, 0, -1, false), view.content.lines, "preview buffer refreshed")
   marking.src()
+end)
 
-  -- Preview mode resize.
+s.test("preview width is detected once at init and re-synced on re-preview", function()
   reset_env()
+  local long = {}
+  for i = 1, 6 do
+    long[#long + 1] = string.format("Line %02d with quite a lot of words so that narrow windows need wrapping.", i)
+  end
   make_md(long, "resize_preview.md")
+  local win = vim.api.nvim_get_current_win()
   marking.preview({ image_supported = false, cell = cell })
   local pv = mode._view()
   assert(pv)
+  local info = vim.fn.getwininfo(win)[1]
+  local expected_w = math.max(10, (info.width or 0) - (info.textoff or 0))
+  s.eq(pv.render_width, expected_w, "preview render width matches current window text width")
+  s.ok(pv.render_width > 80, "preview width is not capped at 80")
   local old_w = pv.render_width
-  s.eq(old_w, 80, "preview width capped by max_width 80")
+  local old_lines = vim.deepcopy(pv.content.lines)
+
   vim.o.columns = 70
   vim.api.nvim_exec_autocmds("VimResized", { group = pv.augroup_id })
-  local ok2 = vim.wait(600, function()
-    return pv.render_width ~= old_w
-  end, 20)
-  s.ok(ok2, "preview re-rendered on resize")
-  s.ok(pv.render_width <= 70, "preview render width fits narrowed window: " .. tostring(pv.render_width))
+  vim.wait(300, function()
+    return false
+  end)
+  s.eq(pv.render_width, old_w, "resize alone does not re-detect preview width")
+  s.eq(pv.content.lines, old_lines, "resize alone does not re-render preview")
+
+  s.eq(marking.preview(), false, "re-preview does not change mode")
+  local info_after = vim.fn.getwininfo(win)[1]
+  local expected_after = math.max(10, (info_after.width or 0) - (info_after.textoff or 0))
+  s.eq(pv.render_width, expected_after, "re-preview re-detects current window text width")
+  s.ok(pv.render_width < old_w, "render width shrank with columns")
+  s.eq(vim.api.nvim_buf_get_lines(pv.preview_buf, 0, -1, false), pv.content.lines, "preview buffer refreshed")
   marking.src()
 end)
 

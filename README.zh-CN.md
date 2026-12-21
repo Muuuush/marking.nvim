@@ -47,6 +47,7 @@ require("marking").setup {}
 
 - 只有在当前 buffer 为 `filetype=markdown` 或光标位于 marking 预览窗口内时才生效，其他情况静默空操作。
 - 切换到 `src` 或 `preview` 时，会自动关闭当前 tab 下对应的 split 预览窗口。
+- 预览行宽只在进入 `preview` 或 `split` 时从当前窗口检测一次；调整窗口宽度后，再次执行对应命令即可按新宽度重新渲染。
 - 交互式 UI 中 split 预览内容会在下一个事件循环 tick 渲染完成（创建窗口不阻塞），随后自动完成光标同步和图片放置。
 - 快速体验：打开 [`examples/demo.md`](examples/demo.md) 后执行 `:Marking split`。
 
@@ -65,7 +66,6 @@ marking.install_formula_deps() -- 显式安装 / 修复 KaTeX 运行时
 
 ```lua
 require("marking").setup {
-  max_width = 80,
   indent = "  ",
   zindex = 50,
   max_image_rows = 25,

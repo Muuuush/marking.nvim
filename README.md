@@ -49,6 +49,7 @@ Restart Neovim after the first install so the `:Marking` command is loaded.
 
 - Commands only act when the current buffer has `filetype=markdown` or the cursor is in a marking preview window; elsewhere they are silent no-ops.
 - Switching to `src` or `preview` closes the corresponding split preview in the current tab.
+- Preview width is detected once from the current window when entering `preview` or `split`; after resizing the window, run the command again to re-render at the new width.
 - Split preview content is populated on the next event-loop tick in interactive UIs (so opening the split never blocks), then cursor sync and image placement follow automatically.
 - Try it: `:Marking split` on [`examples/demo.md`](examples/demo.md).
 
@@ -67,7 +68,6 @@ marking.install_formula_deps() -- explicitly install/repair the KaTeX runtime
 
 ```lua
 require("marking").setup {
-  max_width = 80,
   indent = "  ",
   zindex = 50,
   max_image_rows = 25,

@@ -257,9 +257,7 @@ end
 function View:compute_render_width(win)
   local info = vim.fn.getwininfo(win)[1]
   local text_w = info and ((info.width or 80) - (info.textoff or 0)) or 80
-  local cfg = config.get()
-  local cap = self.opts.max_width or cfg.max_width
-  return math.max(10, math.min(cap, math.max(10, text_w)))
+  return math.max(10, text_w)
 end
 
 --- Render the current source buffer at `self.render_width`.
@@ -576,7 +574,26 @@ function View:schedule_rerender()
   end, RERENDER_DELAY)
 end
 
---- Re-render after source edits or a viewport width change.
+--- Re-detect the preview window width and re-render when it changed.
+---@return boolean changed
+function View:sync_width()
+  if self.closed or self.split_pending then
+    return false
+  end
+  local win = self.preview_win
+  if not (win and vim.api.nvim_win_is_valid(win)) then
+    return false
+  end
+  local new_width = self:compute_render_width(win)
+  if new_width == self.render_width then
+    return false
+  end
+  self.render_width = new_width
+  self:rerender()
+  return true
+end
+
+--- Re-render after source edits at the stored render width.
 function View:rerender()
   if self.closed or self.split_pending then
     return
@@ -608,7 +625,6 @@ function View:rerender()
   end
 
   self:delete_images()
-  self.render_width = self:compute_render_width(win)
   self:render()
   if not (self.preview_buf and vim.api.nvim_buf_is_valid(self.preview_buf)) then
     return
@@ -662,13 +678,6 @@ function View:on_viewport_changed()
     return
   end
   self:schedule_place()
-  local win = self.preview_win
-  if win and vim.api.nvim_win_is_valid(win) then
-    local new_width = self:compute_render_width(win)
-    if new_width ~= self.render_width then
-      self:schedule_rerender()
-    end
-  end
 end
 
 function View:attach_autocmds()
@@ -1047,6 +1056,7 @@ function M.preview(opts)
   end
   if view then
     if view.mode == "preview" then
+      view:sync_width()
       return false
     end
     -- split -> preview
@@ -1097,6 +1107,7 @@ function M.split(opts)
   end
   if view then
     if view.mode == "split" then
+      view:sync_width()
       return false
     end
     -- preview -> split

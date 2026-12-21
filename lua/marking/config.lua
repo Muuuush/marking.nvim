@@ -2,13 +2,11 @@
 local M = {}
 
 local defaults = {
-  -- Maximum display width of rendered content, in cells.
-  max_width = 80,
   -- Base indentation of rendered blocks.
   indent = "  ",
   -- zindex passed to vim.ui.img.set (images must stack above text).
   zindex = 50,
-  -- Block images are scaled to fit within max_width and this many rows.
+  -- Block images are scaled to fit within the render width and this many rows.
   max_image_rows = 25,
   -- Terminal cell pixel size. nil = probe with TIOCGWINSZ, fall back to 8x16.
   cell_width = nil,
