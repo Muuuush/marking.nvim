@@ -691,6 +691,16 @@ function View:attach_autocmds()
     end
   end
 
+  vim.api.nvim_create_autocmd({ "FileChangedShellPost", "BufReadPost" }, {
+    group = group,
+    buffer = self.source_buf,
+    callback = callback(function()
+      if vim.api.nvim_buf_is_valid(self.source_buf) and not vim.bo[self.source_buf].modified then
+        self:schedule_rerender()
+      end
+    end),
+  })
+
   if self.mode == "split" then
     vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
       group = group,

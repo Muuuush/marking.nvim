@@ -16,6 +16,7 @@ English | [中文](README.zh-CN.md)
   - `preview`: rendered content replaces the source buffer in its window.
   - `split`: source on the left, synchronized rendered preview on the right.
   - Switching modes maps the cursor to the corresponding position; split mode syncs cursor and scrolling both ways and re-renders after source edits.
+  - External file changes refresh the preview when the source buffer has no unsaved changes (via Neovim 0.13 `'autoread'` file watchers).
   - **No default key mappings** — bind keys yourself.
 - **Images**: PNGs via `vim.ui.img.set`; JPEG / WebP / GIF (first frame) / SVG are converted and cached. Supports relative paths, `file://`, and HTTP(S) URLs (`curl`).
 - **Formulas**: `$...$` / `\(...\)` inline and `$$...$$` / `\[...\]` display formulas, rendered by an isolated KaTeX npm runtime (no TeX Live, no web formula API). Requires only `node` and `npm`.
@@ -112,7 +113,7 @@ tests.
 ## Limitations
 
 - No folding, image zoom, clickable links, TOC, footer, or alternative layouts.
-- One active view per source buffer. Preview mode does not track hidden source edits; split mode re-renders after a ~120 ms debounce.
+- One active view per source buffer. Preview mode does not track manual edits to the hidden source buffer (external file reloads are followed); split mode re-renders after a ~120 ms debounce.
 - Cursor mapping inside wrapped paragraphs is approximate; code block lines and unmoved anchors are exact.
 - Images/formulas are shown only when fully visible. Mermaid, video, animated GIFs, images/formulas inside table cells, frontmatter properties, footnotes, and nested callouts are not supported.
 - Formula rendering depends on the TeX subset supported by `@vectojs/tex`; unsupported or invalid expressions fall back to highlighted TeX source.

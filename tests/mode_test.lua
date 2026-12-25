@@ -171,6 +171,18 @@ local function make_md(lines, name)
   return buf
 end
 
+local function make_md_file(lines, name)
+  buf_seq = buf_seq + 1
+  local path = tmp_root .. "/" .. (name or ("doc" .. buf_seq .. ".md"))
+  vim.fn.writefile(lines, path)
+  vim.cmd("edit " .. vim.fn.fnameescape(path))
+  local buf = vim.api.nvim_get_current_buf()
+  vim.bo[buf].filetype = "markdown"
+  vim.bo[buf].modified = false
+  reset_win_opts(vim.api.nvim_get_current_win())
+  return buf, path
+end
+
 local function plain_lines(n)
   local lines = {}
   for i = 1, n do
@@ -652,6 +664,54 @@ s.test("source edits re-render split preview after debounce", function()
   end
   local _ = old_img
   s.ok(vim.api.nvim_get_current_win() == src_win, "focus unchanged by editing")
+  marking.src()
+end)
+
+s.test("external file changes refresh preview when source is unmodified", function()
+  reset_env()
+  local src, path = make_md_file({ "# Old Title", "", "Old body text." }, "external_preview.md")
+  marking.preview({ image_supported = false, cell = cell })
+  local view = mode._view()
+  assert(view)
+  local first = vim.api.nvim_buf_get_lines(view.preview_buf, 0, 1, false)[1]
+  s.ok(first:find("Old Title", 1, true) ~= nil, "old content rendered")
+
+  vim.fn.writefile({ "# New Title", "", "New body text.", "More." }, path)
+  vim.cmd.checktime(src)
+  local ok = vim.wait(600, function()
+    local line = vim.api.nvim_buf_get_lines(view.preview_buf, 0, 1, false)[1]
+    return line and line:find("New Title", 1, true) ~= nil
+  end, 20)
+  s.ok(ok, "preview refreshed after external change")
+  s.eq(view.source_lines[1], "# New Title", "source lines refreshed")
+  s.eq(vim.bo[src].modified, false, "source buffer stays unmodified")
+
+  -- External change notifications are ignored while the source has unsaved edits.
+  vim.api.nvim_buf_set_lines(src, 0, 1, false, { "# Local Title" })
+  s.eq(vim.bo[src].modified, true, "source marked modified")
+  local before = vim.api.nvim_buf_get_lines(view.preview_buf, 0, -1, false)
+  vim.api.nvim_exec_autocmds("FileChangedShellPost", { buffer = src, group = view.augroup_id })
+  vim.wait(250, function()
+    return false
+  end)
+  s.eq(vim.api.nvim_buf_get_lines(view.preview_buf, 0, -1, false), before, "modified source skips external refresh")
+  marking.src()
+end)
+
+s.test("external file changes refresh split preview", function()
+  reset_env()
+  local src, path = make_md_file({ "# Old Split", "", "Old split body." }, "external_split.md")
+  marking.split({ image_supported = false, cell = cell })
+  local view = mode._view()
+  assert(view)
+  vim.fn.writefile({ "# New Split", "", "New split body." }, path)
+  vim.cmd.checktime(src)
+  local ok = vim.wait(600, function()
+    local line = vim.api.nvim_buf_get_lines(view.preview_buf, 0, 1, false)[1]
+    return line and line:find("New Split", 1, true) ~= nil
+  end, 20)
+  s.ok(ok, "split preview refreshed after external change")
+  s.eq(view.source_lines[1], "# New Split", "split source lines refreshed")
   marking.src()
 end)
 
