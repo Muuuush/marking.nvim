@@ -326,6 +326,7 @@ s.test("src -> preview replaces buffer content and maps cursor, preview -> src r
   s.eq(vim.bo[view.preview_buf].modifiable, false, "not modifiable")
   s.eq(vim.bo[view.preview_buf].readonly, true, "readonly")
   s.eq(vim.bo[view.preview_buf].filetype, "marking", "filetype marking")
+  s.eq(vim.api.nvim_buf_get_name(view.preview_buf), vim.api.nvim_buf_get_name(src) .. " [Marking]", "preview buffer name")
 
   -- Rendered content and extmarks.
   local buf_lines = vim.api.nvim_buf_get_lines(view.preview_buf, 0, -1, false)
@@ -482,6 +483,7 @@ s.test("src -> split opens a right split, keeps focus, maps cursor and syncs", f
   s.eq(vim.bo[pbuf].bufhidden, "wipe", "scratch bufhidden")
   s.eq(vim.bo[pbuf].modifiable, false, "scratch not modifiable")
   s.eq(vim.bo[pbuf].filetype, "marking", "preview filetype marking")
+  s.eq(vim.api.nvim_buf_get_name(pbuf), vim.api.nvim_buf_get_name(src) .. " [Marking]", "preview split buffer name")
   s.eq(vim.api.nvim_buf_get_lines(pbuf, 0, -1, false), view.content.lines, "preview content rendered")
   s.eq(#vim.api.nvim_buf_get_keymap(pbuf, "n"), 0, "no default keymaps in split preview buffer")
   s.eq(#vim.api.nvim_buf_get_keymap(src, "n"), 0, "source buffer has no marking keymaps")

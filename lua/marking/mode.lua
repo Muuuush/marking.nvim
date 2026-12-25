@@ -868,12 +868,24 @@ end
 -- Entering preview / split views
 -- ---------------------------------------------------------------------------
 
-local function configure_scratch_buf(buf)
+local function preview_buf_name(source_buf)
+  local name = vim.api.nvim_buf_get_name(source_buf)
+  if name == "" then
+    name = "untitled-" .. source_buf
+  end
+  return name .. " [Marking]"
+end
+
+local function configure_scratch_buf(buf, source_buf)
   vim.bo[buf].buftype = "nofile"
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].swapfile = false
   vim.bo[buf].modeline = false
   vim.bo[buf].filetype = "marking"
+  local name = preview_buf_name(source_buf)
+  if not pcall(vim.api.nvim_buf_set_name, buf, name) then
+    pcall(vim.api.nvim_buf_set_name, buf, name .. "#" .. buf)
+  end
   return buf
 end
 
@@ -907,7 +919,7 @@ local function start_preview(view, ctx)
   view.render_width = view:compute_render_width(win)
   view:render()
 
-  local pbuf = configure_scratch_buf(vim.api.nvim_create_buf(false, true))
+  local pbuf = configure_scratch_buf(vim.api.nvim_create_buf(false, true), view.source_buf)
   apply_content(pbuf, NS, view.content)
   finalize_preview_buf(pbuf)
   view.preview_buf = pbuf
@@ -955,7 +967,7 @@ end
 local function start_split(view, opts)
   opts = opts or {}
   local src_win = view.source_win
-  local pbuf = configure_scratch_buf(vim.api.nvim_create_buf(false, true))
+  local pbuf = configure_scratch_buf(vim.api.nvim_create_buf(false, true), view.source_buf)
   local ok, pwin = pcall(vim.api.nvim_open_win, pbuf, false, { split = "right", win = src_win })
   if not ok then
     pcall(vim.api.nvim_buf_delete, pbuf, { force = true })
